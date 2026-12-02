@@ -294,6 +294,8 @@ function show(i, scroll = 0) {
       el('span', { textContent: b.text }), el('i'), el('span', { textContent: b.page })));
     else art.append(words(b.text, el('p', { className: b.cont ? 'cont' : '' })));
   }
+  if (book.old) art.prepend(el('div', { className: 'blank', style: 'margin:0 0 1.5rem',
+    textContent: 'This book was added with an older version. For proper pages, headings and contents: go back (←), delete it, and add the file again.' }));
   if (!book.pages[page].blocks.length) art.append(el('div', { className: 'blank', textContent: 'This page is blank or has only pictures.' }));
   art.append(el('div', { className: 'folio', textContent: `— ${page + 1} —` }));
   $('#text').replaceChildren(art, el('nav', { className: 'foot' },
@@ -357,7 +359,7 @@ function route() {
   hide();
   if (!data) { book = null; renderLib(); document.title = 'Lecteur'; return; }
   book = JSON.parse(data);
-  if (Array.isArray(book)) book = { pages: book.map(ps => ({ blocks: ps.map(text => ({ t: 'p', text })) })) }; // books added before pages existed
+  if (Array.isArray(book)) book = { old: true, pages: book.map(ps => ({ blocks: ps.map(text => ({ t: 'p', text })) })) }; // books added before pages existed
   document.title = $('#btitle').textContent = books().find(b => b.id === id)?.title || 'Lecteur';
   $('#pg').replaceChildren(...book.pages.map((_, i) => new Option(`Page ${i + 1} of ${book.pages.length}`, i)));
   const p = pos(id);
