@@ -583,10 +583,20 @@ $('#home').onclick = () => location.hash = '';
 $('#prev').onclick = () => show(page - 1);
 $('#next').onclick = () => show(page + 1);
 $('#pg').onchange = e => show(+e.target.value);
-$('#text').onclick = e => e.target.classList.contains('w') ? lookup(e.target) : !e.target.closest('a, button') && hide();
+$('#text').onclick = e => {
+  if (!getSelection().isCollapsed) return; // dragging to select text: leave the selection alone
+  e.target.classList.contains('w') ? lookup(e.target) : !e.target.closest('a, button') && hide();
+};
 pop.querySelector('.x').onclick = hide;
 addEventListener('keydown', e => {
   if (e.key === 'Escape') hide();
+  // Cmd/Ctrl+C with no text selected copies the tapped word
+  const w = $('.w.on');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c' && w && getSelection().isCollapsed) {
+    e.preventDefault();
+    navigator.clipboard.writeText(w.textContent).then(() => { say(`Copied “${w.textContent}”`); setTimeout(() => say(''), 1200); },
+      () => say('Couldn’t copy: the browser blocked it'));
+  }
   if (!book || e.target.closest('select, input')) return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(page + (e.key === 'ArrowRight' ? 1 : -1)); }
 });
