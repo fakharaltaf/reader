@@ -75,6 +75,15 @@
   .w:hover { background:var(--hover); }
   .s.on { background:var(--hl); border-radius:3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
   .w.on { color:var(--accent); text-decoration:underline 2px; text-underline-offset:4px; }
+  /* view modes: one page / pages side by side / pages stacked */
+  .views { display:flex; border:1px solid var(--line); border-radius:999px; padding:2px; margin-right:.25rem; }
+  .views .icon { width:2rem; height:1.85rem; font-size:.95rem; }
+  .views .icon[aria-pressed="true"] { background:var(--hover); color:var(--accent); }
+  #text.down .page { margin-bottom:1.5rem; scroll-margin-top:4.25rem; }
+  #text.across { max-width:none; display:flex; gap:1.25rem; overflow-x:auto; scroll-snap-type:x mandatory;
+                 padding:1.25rem max(1rem, calc(50vw - 20rem)); height:calc(100dvh - 3.25rem); }
+  #text.across .page { flex:0 0 min(40rem, calc(100vw - 2rem)); min-height:0; overflow-y:auto; scroll-snap-align:center; padding-bottom:30vh; }
+  @media (max-width:640px) { #text.across { gap:.5rem; padding:0 1rem; } #text.across .page { border-width:0 1px; } }
   nav.foot { display:flex; justify-content:space-between; gap:1rem; margin:1.5rem 0; }
   nav.foot button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.55rem 1.1rem; cursor:pointer; font:14px var(--sans); }
   nav.foot button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
@@ -104,6 +113,11 @@
 <header id="top" hidden>
   <button class="icon" id="home" title="Library" aria-label="Library">←</button>
   <div class="where"><div class="title" id="btitle"></div><select id="pg" aria-label="Page"></select></div>
+  <div class="views" role="group" aria-label="View">
+    <button class="icon" data-view="page" title="One page at a time">▯</button>
+    <button class="icon" data-view="across" title="Pages side by side — swipe sideways">⇆</button>
+    <button class="icon" data-view="down" title="Pages one after another — scroll down">⇅</button>
+  </div>
   <button class="icon" id="prev" title="Previous page (←)" aria-label="Previous page">‹</button>
   <button class="icon" id="next" title="Next page (→)" aria-label="Next page">›</button>
   <div id="bar"></div>
@@ -283,12 +297,11 @@ function words(text, into) {
   return into;
 }
 
-let book = null, bookId = null, page = 0;
-function show(i, scroll = 0) {
-  const n = book.pages.length;
-  page = Math.max(0, Math.min(n - 1, i));
+let book = null, bookId = null, page = 0, view = localStorage.view || 'page', rendered = '';
+function renderPage(i) {
   const art = el('article', { className: 'page' });
-  for (const b of book.pages[page].blocks) {
+  art.dataset.i = i;
+  for (const b of book.pages[i].blocks) {
     if (b.t === 'h') art.append(words(b.text, el(b.big ? 'h1' : 'h2')));
     else if (b.t === 'toc') art.append(el('a', { className: 'toc', href: '#' + bookId, onclick: e => { e.preventDefault(); show(b.page - 1); } },
       el('span', { textContent: b.text }), el('i'), el('span', { textContent: b.page })));
@@ -296,17 +309,48 @@ function show(i, scroll = 0) {
   }
   if (book.old) art.prepend(el('div', { className: 'blank', style: 'margin:0 0 1.5rem',
     textContent: 'This book was added with an older version. For proper pages, headings and contents: go back (←), delete it, and add the file again.' }));
-  if (!book.pages[page].blocks.length) art.append(el('div', { className: 'blank', textContent: 'This page is blank or has only pictures.' }));
-  art.append(el('div', { className: 'folio', textContent: `— ${page + 1} —` }));
-  $('#text').replaceChildren(art, el('nav', { className: 'foot' },
-    el('button', { textContent: '‹ Previous page', disabled: page === 0, onclick: () => show(page - 1) }),
-    el('button', { textContent: 'Next page ›', disabled: page === n - 1, onclick: () => show(page + 1) })));
-  $('#pg').value = page; $('#prev').disabled = page === 0; $('#next').disabled = page === n - 1;
-  hide(); scrollTo(0, scroll); save();
+  if (!book.pages[i].blocks.length) art.append(el('div', { className: 'blank', textContent: 'This page is blank or has only pictures.' }));
+  art.append(el('div', { className: 'folio', textContent: `— ${i + 1} —` }));
+  return art;
+}
+// Go to page i: in "page" view draw just that page; in "across"/"down" views all pages are drawn once and we scroll to it.
+function show(i, scroll = 0) {
+  const n = book.pages.length, text = $('#text');
+  i = Math.max(0, Math.min(n - 1, i));
+  hide();
+  text.className = view;
+  if (view === 'page') {
+    rendered = '';
+    text.replaceChildren(renderPage(i), el('nav', { className: 'foot' },
+      el('button', { textContent: '‹ Previous page', disabled: i === 0, onclick: () => show(page - 1) }),
+      el('button', { textContent: 'Next page ›', disabled: i === n - 1, onclick: () => show(page + 1) })));
+    scrollTo(0, scroll);
+  } else {
+    if (rendered !== bookId) { text.replaceChildren(...book.pages.map((_, j) => renderPage(j))); rendered = bookId; }
+    text.children[i].scrollIntoView({ block: 'start', inline: 'center' });
+  }
+  setCurrent(i);
+}
+function setCurrent(i) {
+  page = i;
+  $('#pg').value = i; $('#prev').disabled = i === 0; $('#next').disabled = i === book.pages.length - 1;
+  save();
+}
+function setView(v) {
+  view = localStorage.view = v;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  if (book) { rendered = ''; show(page); }
+}
+// In "across"/"down" views, the page in the middle of the screen is the current page.
+function track() {
+  if (!book || view === 'page') return;
+  const at = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.page');
+  if (at && +at.dataset.i !== page) setCurrent(+at.dataset.i);
 }
 function save() {
   if (!bookId) return;
-  const progress = (page + Math.min(1, scrollY / Math.max(1, document.body.scrollHeight - innerHeight))) / book.pages.length;
+  const within = view === 'page' ? Math.min(1, scrollY / Math.max(1, document.body.scrollHeight - innerHeight)) : 0;
+  const progress = Math.min(1, (page + within) / book.pages.length);
   localStorage['pos:' + bookId] = JSON.stringify({ page, scroll: scrollY, progress });
   $('#bar').style.width = progress * 100 + '%';
 }
@@ -315,8 +359,8 @@ function hide() { pop.hidden = true; document.querySelectorAll('.on').forEach(e 
 // The sentence a word is in, including its part on the next or previous page when a sentence crosses a page break.
 function sentenceOf(s) {
   let text = s.textContent.trim();
-  const p = s.parentElement, blocks = book.pages[page].blocks;
-  if (p.tagName === 'P' && p.nextElementSibling?.className === 'folio' && !s.nextElementSibling && !/[.!?…][»)]*$/.test(text)) {
+  const p = s.parentElement, page = +p.closest('.page').dataset.i;
+  if (p.tagName === 'P' && p.nextElementSibling?.className === 'folio' && !s.nextElementSibling && !/[.!?…](\s*[»)])*$/.test(text)) {
     const next = book.pages[page + 1]?.blocks[0];
     if (next?.cont) text += ' ' + sentences(next.text)[0].trim();
   }
@@ -375,10 +419,12 @@ pop.querySelector('.x').onclick = hide;
 addEventListener('keydown', e => {
   if (e.key === 'Escape') hide();
   if (!book || e.target.closest('select, input')) return;
-  if (e.key === 'ArrowRight') show(page + 1);
-  if (e.key === 'ArrowLeft') show(page - 1);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(page + (e.key === 'ArrowRight' ? 1 : -1)); }
 });
-let t; addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(save, 250); }, { passive: true });
+$('.views').onclick = e => e.target.dataset.view && setView(e.target.dataset.view);
+setView(view);
+// capture: the "across" view scrolls inside #text, and those scroll events don't bubble
+let t; addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { track(); save(); }, 150); }, { passive: true, capture: true });
 addEventListener('hashchange', route);
 route();
 </script>
