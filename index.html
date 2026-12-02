@@ -206,6 +206,12 @@ async function google(q) {
   const d = await r.json();
   return { text: (d[0] || []).map(x => x[0]).join(''), dict: (d[1] || []).map(([pos, terms]) => ({ pos, terms: terms.slice(0, 6) })) };
 }
+// Fallback for browsers that block Google (e.g. Brave Shields). shortcut: free tier allows ~5000 characters a day.
+async function mymemory(q) {
+  const d = await (await fetch('https://api.mymemory.translated.net/get?langpair=fr|en&q=' + encodeURIComponent(q))).json();
+  if (d.responseStatus != 200) throw new Error(d.responseDetails || 'MyMemory ' + d.responseStatus);
+  return { text: d.responseData.translatedText, dict: [] };
+}
 let onDevice;
 async function chrome(q) {
   if (!('Translator' in self)) throw new Error('offline or blocked');
@@ -214,7 +220,7 @@ async function chrome(q) {
 }
 const cache = new Map();
 function tr(q) {
-  if (!cache.has(q)) cache.set(q, google(q).catch(() => chrome(q)).catch(e => { cache.delete(q); throw e; }));
+  if (!cache.has(q)) cache.set(q, google(q).catch(() => mymemory(q)).catch(() => chrome(q)).catch(e => { cache.delete(q); throw e; }));
   return cache.get(q);
 }
 
@@ -265,10 +271,10 @@ async function lookup(w) {
     pop.querySelector('.en').textContent = a.text;
     pop.querySelector('.dict').replaceChildren(...a.dict.map(d => el('div', {}, el('span', { textContent: d.pos }), d.terms.join(', '))));
     pop.querySelector('.sent').textContent = b.text;
-  } catch {
+  } catch (e) {
     if (run !== looking) return;
     pop.querySelector('.en').textContent = '';
-    pop.querySelector('.sent').replaceChildren("Couldn't translate (are you offline?). ", el('a', { textContent: 'Try Google Translate', target: '_blank', rel: 'noopener',
+    pop.querySelector('.sent').replaceChildren(`Couldn't translate: ${e.message}. If you use Brave, turn Shields off for this site. `,el('a', { textContent: 'Try Google Translate', target: '_blank', rel: 'noopener',
       href: 'https://translate.google.com/?sl=fr&tl=en&text=' + encodeURIComponent(sentence) }));
   }
 }
