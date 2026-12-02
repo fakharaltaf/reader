@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lecteur</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg:#f7f3ea; --fg:#2a2722; --muted:#8a8378; --line:#e4ddcf; --card:#fffdf8; --accent:#b4572e; --hl:#f6e3a1; --hover:#efe8d9;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161513; --fg:#e8e3d8; --muted:#8f897e; --line:#2d2a26; --card:#211f1c; --accent:#e08a5f; --hl:#4d4120; --hover:#2a2723; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:21px/1.75 var(--serif); -webkit-font-smoothing:antialiased; }
+  button, select, input { font:inherit; color:inherit; }
+  [hidden] { display:none !important; }
+
+  /* header */
+  header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:.25rem; height:3.25rem; padding:0 .75rem;
+           background:color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+           border-bottom:1px solid var(--line); font:15px var(--sans); }
+  .icon { border:0; background:none; width:2.25rem; height:2.25rem; border-radius:999px; cursor:pointer; color:var(--muted);
+          display:grid; place-items:center; font-size:1.1rem; }
+  .icon:hover:not(:disabled) { background:var(--hover); color:var(--fg); }
+  .icon:disabled { opacity:.3; cursor:default; }
+  .where { flex:1; min-width:0; text-align:center; line-height:1.2; }
+  .where .title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .where select { appearance:none; -webkit-appearance:none; border:0; background:none; color:var(--muted); font-size:13px;
+                  cursor:pointer; max-width:100%; text-align:center; padding:0 .9rem 0 0; text-overflow:ellipsis;
+                  background:linear-gradient(45deg, transparent 50%, var(--muted) 50%) right 3px top 55% / 5px 5px no-repeat,
+                             linear-gradient(-45deg, transparent 50%, var(--muted) 50%) right 0 top 55% / 5px 5px no-repeat; }
+  .where select option { color:#222; }
+  #bar { position:absolute; left:0; bottom:-1px; height:2px; background:var(--accent); transition:width .3s; }
+
+  /* library */
+  #lib { max-width:34rem; margin:0 auto; padding:4rem 1.25rem; font-family:var(--sans); }
+  #lib h1 { font:400 2.6rem/1.1 var(--serif); margin:0 0 .4rem; }
+  #lib .sub { color:var(--muted); margin:0 0 2rem; font-size:16px; line-height:1.5; }
+  .drop { display:block; border:1.5px dashed var(--line); border-radius:16px; padding:1.75rem; text-align:center; cursor:pointer;
+          color:var(--muted); font-size:15px; transition:.15s; }
+  .drop:hover, .drop.over { border-color:var(--accent); color:var(--fg); background:var(--card); }
+  .drop strong { display:block; color:var(--accent); font-size:17px; margin-bottom:.2rem; }
+  .drop input { display:none; }
+  #books { list-style:none; padding:0; margin:2rem 0 0; display:grid; gap:.6rem; }
+  #books li { display:flex; align-items:center; gap:.75rem; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:.9rem 1rem; }
+  #books a { flex:1; min-width:0; color:var(--fg); text-decoration:none; }
+  #books a b { display:block; font:500 1.05rem var(--serif); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #books a span { font-size:13px; color:var(--muted); }
+  .meter { height:3px; background:var(--line); border-radius:3px; margin-top:.4rem; overflow:hidden; }
+  .meter i { display:block; height:100%; background:var(--accent); }
+
+  /* text */
+  #text { max-width:36rem; margin:0 auto; padding:2.5rem 1.5rem 55vh; }
+  p { margin:0 0 1.1em; hyphens:auto; -webkit-hyphens:auto; }
+  .w { cursor:pointer; border-radius:3px; transition:background .1s; }
+  .w:hover { background:var(--hover); }
+  .s.on { background:var(--hl); border-radius:3px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  .w.on { color:var(--accent); text-decoration:underline 2px; text-underline-offset:4px; }
+  nav.foot { display:flex; justify-content:space-between; gap:1rem; margin-top:3rem; padding-top:1.5rem; border-top:1px solid var(--line); }
+  nav.foot button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.55rem 1.1rem; cursor:pointer; font:14px var(--sans); }
+  nav.foot button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  nav.foot button:disabled { visibility:hidden; }
+
+  /* translation card */
+  #pop { position:fixed; z-index:3; left:50%; bottom:max(1rem, env(safe-area-inset-bottom)); transform:translateX(-50%);
+         width:min(36rem, calc(100% - 1.5rem)); max-height:45vh; overflow:auto; background:var(--card); border:1px solid var(--line);
+         border-radius:18px; padding:1.1rem 1.35rem 1.2rem; box-shadow:0 12px 40px #0003; font:16px/1.5 var(--sans);
+         animation:up .18s ease-out; }
+  @keyframes up { from { transform:translate(-50%, 12px); opacity:0; } }
+  #pop .x { position:absolute; top:.6rem; right:.6rem; }
+  #pop .head { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .6rem; padding-right:2rem; }
+  #pop .fr { font:500 1.6rem/1.2 var(--serif); }
+  #pop .en { font-size:1.15rem; color:var(--accent); font-weight:500; }
+  #pop .dict { margin:.5rem 0 0; display:grid; gap:.15rem; font-size:14px; }
+  #pop .dict span { color:var(--muted); font-variant:small-caps; margin-right:.4rem; }
+  #pop .sent { margin-top:.85rem; padding:.1rem 0 .1rem .85rem; border-left:3px solid var(--hl); color:var(--fg); opacity:.85; }
+  #pop a { color:var(--accent); }
+  #status { position:fixed; left:50%; top:4rem; transform:translateX(-50%); background:var(--fg); color:var(--bg); font:14px var(--sans);
+            padding:.45rem .9rem; border-radius:999px; z-index:4; }
+  #status:empty { display:none; }
+</style>
+</head>
+<body>
+<header id="top" hidden>
+  <button class="icon" id="home" title="Library" aria-label="Library">←</button>
+  <div class="where"><div class="title" id="btitle"></div><select id="sec" aria-label="Section"></select></div>
+  <button class="icon" id="prev" title="Previous section" aria-label="Previous section">‹</button>
+  <button class="icon" id="next" title="Next section" aria-label="Next section">›</button>
+  <div id="bar"></div>
+</header>
+<main id="lib">
+  <h1>Lecteur</h1>
+  <p class="sub">Read French books and tap any word for its meaning and the sentence in English. Books stay on this device.</p>
+  <label class="drop" id="drop"><strong>Add a book</strong>PDF or .txt — tap to choose, or drop it here
+    <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
+  <ul id="books"></ul>
+</main>
+<main id="text" hidden></main>
+<div id="pop" role="dialog" aria-live="polite" hidden>
+  <button class="icon x" aria-label="Close">✕</button>
+  <div class="head"><span class="fr"></span><span class="en"></span></div>
+  <div class="dict"></div>
+  <div class="sent"></div>
+</div>
+<div id="status" role="status"></div>
+<script type="module">
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const pop = $('#pop'), say = t => $('#status').textContent = t;
+
+/* ---------- library (localStorage: "books" index, "book:<id>" text, "pos:<id>" reading position) ---------- */
+// shortcut: localStorage holds ~5 MB (roughly 15–20 novels); move to IndexedDB if that fills up.
+const books = () => JSON.parse(localStorage.books || '[]');
+const pos = id => JSON.parse(localStorage['pos:' + id] || '{}');
+function renderLib() {
+  $('#books').replaceChildren(...books().reverse().map(b => {
+    const pct = Math.round((pos(b.id).progress || 0) * 100);
+    const del = el('button', { className: 'icon', textContent: '✕', title: 'Delete', ariaLabel: 'Delete ' + b.title, onclick() {
+      if (!confirm(`Delete “${b.title}” from this device?`)) return;
+      ['book:', 'pos:'].forEach(k => localStorage.removeItem(k + b.id));
+      localStorage.books = JSON.stringify(books().filter(x => x.id !== b.id)); renderLib();
+    }});
+    const meter = el('div', { className: 'meter' }, el('i', { style: `width:${pct}%` }));
+    return el('li', {}, el('a', { href: '#' + b.id }, el('b', { textContent: b.title }), el('span', { textContent: pct ? `${pct}% read` : 'Not started' }), meter), del);
+  }));
+}
+
+async function addBook(f) {
+  if (!f) return;
+  try {
+    say('Reading ' + f.name + '…');
+    const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+    const txt = isPdf ? '' : await f.text();
+    const paras = isPdf ? paragraphs(await pdfLines(f), true) : paragraphs(txt.split(/\r?\n/), /\n\s*\n/.test(txt) ? false : 'lines');
+    if (!paras.length) throw new Error('no text found (a scanned PDF has only images)');
+    const id = Date.now().toString(36), title = f.name.replace(/\.[^.]+$/, '');
+    localStorage.setItem('book:' + id, JSON.stringify(sections(paras)));
+    localStorage.books = JSON.stringify([...books(), { id, title }]);
+    say(''); location.hash = id;
+  } catch (err) {
+    say(''); alert(err.name === 'QuotaExceededError' ? 'Storage on this device is full: delete a book first.' : 'Could not read this file: ' + err.message);
+  }
+}
+$('#file').onchange = e => { addBook(e.target.files[0]); e.target.value = ''; };
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addBook(e.dataTransfer.files[0]); };
+
+/* ---------- text extraction ---------- */
+async function pdfLines(file) {
+  const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs';
+  const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise, lines = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    say(`Reading page ${n} of ${pdf.numPages}…`);
+    let cur = '';
+    for (const it of (await (await pdf.getPage(n)).getTextContent()).items) {
+      cur += it.str ?? '';
+      if (it.hasEOL) { lines.push(cur); cur = ''; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+// mode true: wrapped PDF lines, guess paragraph ends. 'lines': one paragraph per line. false: blank lines separate paragraphs.
+function paragraphs(raw, mode) {
+  const lines = raw.map(l => l.replace(/\s+/g, ' ').trim()).filter(l => !/^[–—-]?\s*\d+\s*[–—-]?$/.test(l)); // drop page numbers
+  const lens = lines.filter(Boolean).map(l => l.length).sort((a, b) => a - b);
+  const short = (lens[lens.length >> 1] || 0) * 0.8;
+  const out = []; let buf = '';
+  const flush = () => { if (buf.trim()) out.push(buf.trim()); buf = ''; };
+  for (const l of lines) {
+    if (!l) { if (mode !== true) flush(); continue; }
+    // join a word split across lines ("cor-" + "don"); keep the hyphen for "a-t-" + "il"
+    if (/\p{L}-$/u.test(buf) && /^\p{Ll}/u.test(l)) buf = /-t-$/.test(buf) ? buf + l : buf.slice(0, -1) + l;
+    else buf += (buf ? ' ' : '') + l;
+    // shortcut: PDFs carry no paragraph marks, so a short line ending a sentence is taken as a paragraph end
+    if (mode === 'lines' || (mode === true && l.length < short && /[.!?»:…]$/.test(l))) flush();
+  }
+  flush();
+  return out;
+}
+
+// ~1500-word sections for navigation
+function sections(paras) {
+  const out = [[]]; let words = 0;
+  for (const p of paras) {
+    if (words > 1500) { out.push([]); words = 0; }
+    out.at(-1).push(p); words += p.split(' ').length;
+  }
+  return out;
+}
+
+/* ---------- translation ---------- */
+// Google Translate's web endpoint works in every browser and returns dictionary meanings for single words.
+// shortcut: it is unofficial and could be rate-limited or changed; Chrome's on-device translator is the fallback.
+async function google(q) {
+  const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(q));
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  return { text: (d[0] || []).map(x => x[0]).join(''), dict: (d[1] || []).map(([pos, terms]) => ({ pos, terms: terms.slice(0, 6) })) };
+}
+let onDevice;
+async function chrome(q) {
+  if (!('Translator' in self)) throw new Error('offline or blocked');
+  onDevice ??= Translator.create({ sourceLanguage: 'fr', targetLanguage: 'en' }).catch(e => { onDevice = null; throw e; });
+  return { text: await (await onDevice).translate(q), dict: [] };
+}
+const cache = new Map();
+function tr(q) {
+  if (!cache.has(q)) cache.set(q, google(q).catch(() => chrome(q)).catch(e => { cache.delete(q); throw e; }));
+  return cache.get(q);
+}
+
+/* ---------- reader ---------- */
+function renderPara(text) {
+  const p = el('p');
+  for (const sent of text.match(/[^.!?…]+(?:[.!?…]+[»)]*\s*|$)/g) || [text]) {
+    const s = el('span', { className: 's' });
+    for (const part of sent.split(/([\p{L}’'-]+)/u)) {
+      if (part) s.append(/\p{L}/u.test(part) ? el('span', { className: 'w', textContent: part }) : part);
+    }
+    p.append(s);
+  }
+  return p;
+}
+
+let book = null, bookId = null, sec = 0;
+function show(i, scroll = 0) {
+  sec = Math.max(0, Math.min(book.length - 1, i));
+  $('#text').replaceChildren(...book[sec].map(renderPara), el('nav', { className: 'foot' },
+    el('button', { textContent: '‹ Previous', disabled: sec === 0, onclick: () => show(sec - 1) }),
+    el('button', { textContent: 'Next ›', disabled: sec === book.length - 1, onclick: () => show(sec + 1) })));
+  $('#sec').value = sec; $('#prev').disabled = sec === 0; $('#next').disabled = sec === book.length - 1;
+  hide(); scrollTo(0, scroll); save();
+}
+function save() {
+  if (!bookId) return;
+  const progress = (sec + Math.min(1, scrollY / Math.max(1, document.body.scrollHeight - innerHeight))) / book.length;
+  localStorage['pos:' + bookId] = JSON.stringify({ sec, scroll: scrollY, progress });
+  $('#bar').style.width = progress * 100 + '%';
+}
+function hide() { pop.hidden = true; document.querySelectorAll('.on').forEach(e => e.classList.remove('on')); }
+
+const bare = w => w.replace(/^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)[’']/i, '').replace(/^-+|-+$/g, '');
+let looking = 0;
+async function lookup(w) {
+  hide();
+  const s = w.closest('.s'), run = ++looking; w.classList.add('on'); s.classList.add('on');
+  const word = bare(w.textContent), sentence = s.textContent.trim();
+  pop.querySelector('.fr').textContent = word;
+  pop.querySelector('.en').textContent = '…';
+  pop.querySelector('.dict').replaceChildren();
+  pop.querySelector('.sent').textContent = '…';
+  pop.hidden = false;
+  try {
+    const [a, b] = await Promise.all([tr(word), tr(sentence)]);
+    if (run !== looking) return; // another word was clicked meanwhile
+    pop.querySelector('.en').textContent = a.text;
+    pop.querySelector('.dict').replaceChildren(...a.dict.map(d => el('div', {}, el('span', { textContent: d.pos }), d.terms.join(', '))));
+    pop.querySelector('.sent').textContent = b.text;
+  } catch {
+    if (run !== looking) return;
+    pop.querySelector('.en').textContent = '';
+    pop.querySelector('.sent').replaceChildren("Couldn't translate (are you offline?). ", el('a', { textContent: 'Try Google Translate', target: '_blank', rel: 'noopener',
+      href: 'https://translate.google.com/?sl=fr&tl=en&text=' + encodeURIComponent(sentence) }));
+  }
+}
+
+function route() {
+  const id = location.hash.slice(1), data = id && localStorage['book:' + id];
+  bookId = data ? id : null;
+  $('#lib').hidden = !!data; $('#text').hidden = $('#top').hidden = !data;
+  hide();
+  if (!data) { book = null; renderLib(); document.title = 'Lecteur'; return; }
+  book = JSON.parse(data);
+  document.title = $('#btitle').textContent = books().find(b => b.id === id)?.title || 'Lecteur';
+  $('#sec').replaceChildren(...book.map((ps, i) => new Option(`Section ${i + 1} of ${book.length}`, i)));
+  const p = pos(id);
+  show(p.sec || 0, p.scroll || 0);
+}
+
+$('#home').onclick = () => location.hash = '';
+$('#prev').onclick = () => show(sec - 1);
+$('#next').onclick = () => show(sec + 1);
+$('#sec').onchange = e => show(+e.target.value);
+$('#text').onclick = e => e.target.classList.contains('w') ? lookup(e.target) : hide();
+pop.querySelector('.x').onclick = hide;
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') hide();
+  if (book && e.key === 'ArrowRight' && !e.target.closest('select')) show(sec + 1);
+  if (book && e.key === 'ArrowLeft' && !e.target.closest('select')) show(sec - 1);
+});
+let t; addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(save, 250); }, { passive: true });
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
