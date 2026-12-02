@@ -1,19 +1,25 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Lecteur</title>
+<title>Reader</title>
+<script>// apply theme before first paint, so there's no flash
+document.documentElement.dataset.theme = localStorage.theme || 'auto';
+document.documentElement.classList.toggle('shield', localStorage.shield === '1');</script>
 <style>
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg:#efebe3; --fg:#2a2722; --muted:#8a8378; --line:#e0d9cb; --card:#fffdf8; --accent:#b4572e; --hl:#f6e3a1; --hover:#efe8d9;
     --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#121110; --fg:#e8e3d8; --muted:#8f897e; --line:#2d2a26; --card:#1d1b19; --accent:#e08a5f; --hl:#4d4120; --hover:#2a2723; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#121110; --fg:#e8e3d8; --muted:#8f897e; --line:#2d2a26; --card:#1d1b19; --accent:#e08a5f; --hl:#4d4120; --hover:#2a2723; }
+    :root[data-theme="auto"] { color-scheme:dark; --bg:#121110; --fg:#e8e3d8; --muted:#8f897e; --line:#2d2a26; --card:#1d1b19; --accent:#e08a5f; --hl:#4d4120; --hover:#2a2723; }
   }
+  /* eye shield: warm tint over everything, cuts blue light */
+  html.shield body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:9; background:#ff8a1e; mix-blend-mode:multiply; opacity:.17; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--fg); font:20px/1.7 var(--serif); -webkit-font-smoothing:antialiased; }
   button, select, input { font:inherit; color:inherit; }
@@ -112,6 +118,28 @@
   #status { position:fixed; left:50%; top:4rem; transform:translateX(-50%); background:var(--fg); color:var(--bg); font:14px var(--sans);
             padding:.45rem .9rem; border-radius:999px; z-index:4; }
   #status:empty { display:none; }
+
+  /* settings */
+  .libtop { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+  #settings { border:1px solid var(--line); border-radius:18px; background:var(--card); color:var(--fg); padding:0;
+              width:min(26rem, calc(100% - 2rem)); font:15px/1.4 var(--sans); box-shadow:0 20px 60px #0005; }
+  #settings .icon:focus:not(:focus-visible) { outline:none; }
+  #settings::backdrop { background:#0006; backdrop-filter:blur(2px); }
+  #settings .top { display:flex; align-items:center; justify-content:space-between; padding:.9rem .9rem .4rem 1.25rem; font-weight:600; font-size:17px; }
+  #settings section { padding:.6rem 1.25rem 1rem; border-top:1px solid var(--line); }
+  #settings section:first-of-type { border-top:0; }
+  #settings h3 { margin:.4rem 0 .7rem; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); font-weight:600; }
+  #settings .row { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:.55rem 0; }
+  #settings .row small { display:block; color:var(--muted); font-size:13px; }
+  #settings select { border:1px solid var(--line); background:var(--bg); border-radius:10px; padding:.4rem .6rem; max-width:13rem; }
+  .seg { display:grid; grid-template-columns:repeat(3, 1fr); gap:3px; padding:3px; border:1px solid var(--line); border-radius:12px; background:var(--bg); }
+  .seg button { display:flex; align-items:center; justify-content:center; gap:.4rem; border:0; background:none; border-radius:9px; padding:.45rem; cursor:pointer; color:var(--muted); }
+  .seg button svg { width:16px; height:16px; display:block; }
+  .seg button[aria-pressed="true"] { background:var(--card); color:var(--fg); box-shadow:0 1px 3px #0002; }
+  .switch { appearance:none; -webkit-appearance:none; width:2.6rem; height:1.5rem; border-radius:999px; background:var(--line); position:relative; cursor:pointer; flex:none; transition:.15s; margin:0; }
+  .switch::after { content:""; position:absolute; top:3px; left:3px; width:calc(1.5rem - 6px); aspect-ratio:1; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px #0003; }
+  .switch:checked { background:var(--accent); }
+  .switch:checked::after { left:calc(100% - 1.5rem + 3px); }
 </style>
 </head>
 <body>
@@ -125,11 +153,12 @@
   </div>
   <button class="icon" id="prev" title="Previous page (←)" aria-label="Previous page" data-icon="prev"></button>
   <button class="icon" id="next" title="Next page (→)" aria-label="Next page" data-icon="next"></button>
+  <button class="icon gear" title="Settings" aria-label="Settings" data-icon="settings"></button>
   <div id="bar"></div>
 </header>
 <main id="lib">
-  <h1>Lecteur</h1>
-  <p class="sub">Read French books and tap any word for its meaning and the sentence in English. Books stay on this device.</p>
+  <div class="libtop"><h1>Reader</h1><button class="icon gear" title="Settings" aria-label="Settings" data-icon="settings"></button></div>
+  <p class="sub">Read books in another language. Tap any word for its meaning and the sentence translated. Books stay on this device.</p>
   <label class="drop" id="drop"><span data-icon="upload"></span><strong>Add a book</strong>PDF or .txt — tap to choose, or drop it here
     <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
   <ul id="books"></ul>
@@ -142,6 +171,27 @@
   <div class="sent"></div>
 </div>
 <div id="status" role="status"></div>
+<dialog id="settings" aria-label="Settings">
+  <div class="top">Settings <button class="icon" id="sclose" aria-label="Close" data-icon="close"></button></div>
+  <section>
+    <h3>Appearance</h3>
+    <div class="seg" id="theme" role="group" aria-label="Theme">
+      <button data-theme="auto"><span data-icon="monitor"></span>Auto</button>
+      <button data-theme="light"><span data-icon="sun"></span>Light</button>
+      <button data-theme="dark"><span data-icon="moon"></span>Dark</button>
+    </div>
+    <div class="row"><label for="shield">Eye shield<small>Warmer colours, less blue light</small></label><input type="checkbox" class="switch" id="shield"></div>
+  </section>
+  <section>
+    <h3>Translation</h3>
+    <div class="row"><label for="target">Translate into<small>For all books</small></label><select id="target"></select></div>
+  </section>
+  <section id="bookset">
+    <h3>This book</h3>
+    <div class="row"><label for="blang">Book language<small id="bdet"></small></label><select id="blang"></select></div>
+    <div class="row"><label for="btarget">Translate into<small>Only for this book</small></label><select id="btarget"></select></div>
+  </section>
+</dialog>
 <script type="module">
 const $ = s => document.querySelector(s);
 // Icons from Lucide (https://lucide.dev, ISC licence), the set shadcn/ui uses
@@ -154,6 +204,10 @@ const ICON = {
   down: '<path d="M7 2h10"/><path d="M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
   upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
 };
 const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -165,6 +219,40 @@ const pop = $('#pop'), say = t => $('#status').textContent = t;
 // shortcut: localStorage holds ~5 MB (roughly 15–20 novels); move to IndexedDB if that fills up.
 const books = () => JSON.parse(localStorage.books || '[]');
 const pos = id => JSON.parse(localStorage['pos:' + id] || '{}');
+const meta = id => books().find(b => b.id === id) || {};
+const setMeta = (id, patch) => localStorage.books = JSON.stringify(books().map(b => b.id === id ? { ...b, ...patch } : b));
+
+/* ---------- languages ---------- */
+const LANGS = ['af','ar','bg','bn','ca','cs','da','de','el','en','es','et','fa','fi','fr','he','hi','hr','hu','id','it','ja','ko','lt','lv',
+  'ms','nl','no','pl','pt','ro','ru','sk','sl','sr','sv','sw','th','tl','tr','uk','ur','vi','zh-CN','zh-TW'];
+const names = new Intl.DisplayNames(['en'], { type: 'language' });
+const langName = c => { try { return c && c !== 'auto' ? names.of(c) : 'Unknown'; } catch { return c; } };
+const target = () => meta(bookId).target || localStorage.target || 'en';
+const source = () => meta(bookId).lang || 'auto';
+// Ask Google which language a sample is in; if Google is blocked, count common words of a few big languages.
+const STOP = { fr: 'le la les et est que des une pas je il dans pour qui ne', es: 'el la de en y los las del que una no por con para se lo', de: 'der die das und ist nicht ich ein eine zu mit sich auf',
+  it: 'il di che e non un una per sono con gli è', pt: 'o os que e não um uma para com se do da', en: 'the and is of to in that it was for with you', nl: 'de het een en is van dat niet ik op te zijn' };
+async function detectLang(sample) {
+  try {
+    const d = await (await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=' + encodeURIComponent(sample))).json();
+    if (d[2]) return d[2];
+  } catch {}
+  return guessLang(sample);
+}
+function guessLang(sample) {
+  const words = sample.toLowerCase().split(/[^\p{L}]+/u);
+  let best = 'auto', most = 2;
+  for (const [l, list] of Object.entries(STOP)) {
+    const set = new Set(list.split(' ')), n = words.filter(w => set.has(w)).length;
+    if (n > most) { most = n; best = l; }
+  }
+  return best;
+}
+// ~600 characters of running text from the middle of the book (skips title pages and contents)
+function sampleOf(pages) {
+  const ps = pages.flatMap(p => p.blocks).filter(b => b.t === 'p');
+  return ps.slice(ps.length >> 1).map(b => b.text).join(' ').slice(0, 600);
+}
 function renderLib() {
   $('#books').replaceChildren(...books().reverse().map(b => {
     const pct = Math.round((pos(b.id).progress || 0) * 100);
@@ -174,7 +262,8 @@ function renderLib() {
       localStorage.books = JSON.stringify(books().filter(x => x.id !== b.id)); renderLib();
     }});
     const meter = el('div', { className: 'meter' }, el('i', { style: `width:${pct}%` }));
-    return el('li', {}, el('a', { href: '#' + b.id }, el('b', { textContent: b.title }), el('span', { textContent: pct ? `${pct}% read` : 'Not started' }), meter), del);
+    const langs = b.lang ? ` · ${langName(b.lang)} → ${langName(b.target || localStorage.target || 'en')}` : '';
+    return el('li', {}, el('a', { href: '#' + b.id }, el('b', { textContent: b.title }), el('span', { textContent: (pct ? `${pct}% read` : 'Not started') + langs }), meter), del);
   }));
 }
 
@@ -186,8 +275,10 @@ async function addBook(f) {
     const pages = isPdf ? layout(await readPdf(await openPdf(f))) : textPages(await f.text());
     if (!pages.some(p => p.blocks.length)) throw new Error('no text found (a scanned PDF has only images)');
     const id = Date.now().toString(36), title = f.name.replace(/\.[^.]+$/, '');
+    say('Detecting language…');
+    const lang = await detectLang(sampleOf(pages));
     localStorage.setItem('book:' + id, JSON.stringify({ pages }));
-    localStorage.books = JSON.stringify([...books(), { id, title }]);
+    localStorage.books = JSON.stringify([...books(), { id, title, lang }]);
     say(''); location.hash = id;
   } catch (err) {
     say(''); alert(err.name === 'QuotaExceededError' ? 'Storage on this device is full: delete a book first.' : 'Could not read this file: ' + err.message);
@@ -278,34 +369,37 @@ function textPages(txt) {
 /* ---------- translation ---------- */
 // Google Translate's web endpoint works in every browser and returns dictionary meanings for single words.
 // shortcut: it is unofficial and could be rate-limited or changed; MyMemory and Chrome's on-device translator are fallbacks.
-async function google(q) {
-  const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&dt=bd&q=' + encodeURIComponent(q));
+async function google(q, sl, tl) {
+  const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=bd&q=` + encodeURIComponent(q));
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const d = await r.json();
   return { text: (d[0] || []).map(x => x[0]).join(''), dict: (d[1] || []).map(([pos, terms]) => ({ pos, terms: terms.slice(0, 6) })) };
 }
 // Fallback for browsers that block Google (e.g. Brave Shields). shortcut: free tier allows ~5000 characters a day.
-async function mymemory(q) {
-  const d = await (await fetch('https://api.mymemory.translated.net/get?langpair=fr|en&q=' + encodeURIComponent(q))).json();
+async function mymemory(q, sl, tl) {
+  if (sl === 'auto') throw new Error('book language unknown: set it in Settings');
+  const d = await (await fetch(`https://api.mymemory.translated.net/get?langpair=${sl}|${tl}&q=` + encodeURIComponent(q))).json();
   if (d.responseStatus != 200) throw new Error(d.responseDetails || 'MyMemory ' + d.responseStatus);
   return { text: d.responseData.translatedText, dict: [] };
 }
-let onDevice;
-async function chrome(q) {
+const onDevice = new Map();
+async function chrome(q, sl, tl) {
   if (!('Translator' in self)) throw new Error('offline or blocked');
-  onDevice ??= Translator.create({ sourceLanguage: 'fr', targetLanguage: 'en' }).catch(e => { onDevice = null; throw e; });
-  return { text: await (await onDevice).translate(q), dict: [] };
+  const key = sl + '|' + tl;
+  if (!onDevice.has(key)) onDevice.set(key, Translator.create({ sourceLanguage: sl, targetLanguage: tl }).catch(e => { onDevice.delete(key); throw e; }));
+  return { text: await (await onDevice.get(key)).translate(q), dict: [] };
 }
 const cache = new Map();
 function tr(q) {
-  if (!cache.has(q)) cache.set(q, google(q).catch(() => mymemory(q)).catch(() => chrome(q)).catch(e => { cache.delete(q); throw e; }));
-  return cache.get(q);
+  const sl = source(), tl = target(), key = `${sl}|${tl}|${q}`;
+  if (!cache.has(key)) cache.set(key, google(q, sl, tl).catch(() => mymemory(q, sl, tl)).catch(() => chrome(q, sl, tl)).catch(e => { cache.delete(key); throw e; }));
+  return cache.get(key);
 }
 
 /* ---------- reader ---------- */
 const sentences = text => text.match(/[^.!?…]+(?:[.!?…]+(?:\s*[»)])*\s*|$)/g) || [text];
 function words(text, into) {
-  text = text.replace(/« /g, '« ').replace(/ ([»:;!?])/g, ' $1'); // French spacing: keep « » : ; ! ? with their words
+  if (source() === 'fr') text = text.replace(/« /g, '«\u00a0').replace(/ ([»:;!?])/g, '\u00a0$1'); // French spacing: keep « » : ; ! ? with their words
   for (const sent of sentences(text)) {
     const s = el('span', { className: 's' });
     for (const part of sent.split(/([\p{L}’'-]+)/u)) {
@@ -390,7 +484,8 @@ function sentenceOf(s) {
   return text;
 }
 
-const bare = w => w.replace(/^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)[’']/i, '').replace(/^-+|-+$/g, '');
+// French elision: look up "homme" for "l’homme"
+const bare = w => (source() === 'fr' ? w.replace(/^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)[’']/i, '') : w).replace(/^-+|-+$/g, '');
 let looking = 0;
 async function lookup(w) {
   hide();
@@ -411,7 +506,7 @@ async function lookup(w) {
     if (run !== looking) return;
     pop.querySelector('.en').textContent = '';
     pop.querySelector('.sent').replaceChildren(`Couldn't translate: ${e.message}. If you use Brave, turn Shields off for this site. `, el('a', { textContent: 'Try Google Translate', target: '_blank', rel: 'noopener',
-      href: 'https://translate.google.com/?sl=fr&tl=en&text=' + encodeURIComponent(sentence) }));
+      href: `https://translate.google.com/?sl=${source()}&tl=${target()}&text=` + encodeURIComponent(sentence) }));
   }
 }
 
@@ -420,14 +515,51 @@ function route() {
   bookId = data ? id : null;
   $('#lib').hidden = !!data; $('#text').hidden = $('#top').hidden = !data;
   hide();
-  if (!data) { book = null; renderLib(); document.title = 'Lecteur'; return; }
+  if (!data) { book = null; renderLib(); document.title = 'Reader'; document.documentElement.lang = 'en'; return; }
   book = JSON.parse(data);
   if (Array.isArray(book)) book = { old: true, pages: book.map(ps => ({ blocks: ps.map(text => ({ t: 'p', text })) })) }; // books added before pages existed
-  document.title = $('#btitle').textContent = books().find(b => b.id === id)?.title || 'Lecteur';
+  document.title = $('#btitle').textContent = meta(id).title || 'Reader';
+  document.documentElement.lang = meta(id).lang || '';
+  if (!meta(id).lang) detectLang(sampleOf(book.pages)).then(lang => { setMeta(id, { lang }); if (bookId === id) show(page); }); // books added before detection existed
   $('#pg').replaceChildren(...book.pages.map((_, i) => new Option(`Page ${i + 1} of ${book.pages.length}`, i)));
   const p = pos(id);
   show(p.page ?? p.sec ?? 0, p.scroll || 0);
 }
+
+/* ---------- settings ---------- */
+const dlg = $('#settings');
+const langOptions = (sel, value, first) => {
+  const codes = [...new Set([...LANGS, value].filter(c => c && c !== 'auto'))].sort((a, b) => langName(a).localeCompare(langName(b)));
+  sel.replaceChildren(...(first ? [new Option(first, '')] : []), ...codes.map(c => new Option(langName(c), c)));
+  sel.value = value && value !== 'auto' ? value : '';
+};
+function openSettings() {
+  const theme = localStorage.theme || 'auto';
+  dlg.querySelectorAll('[data-theme]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === theme));
+  $('#shield').checked = localStorage.shield === '1';
+  langOptions($('#target'), localStorage.target || 'en');
+  $('#bookset').hidden = !bookId;
+  if (bookId) {
+    const m = meta(bookId), known = m.lang && m.lang !== 'auto';
+    langOptions($('#blang'), m.lang, known ? '' : 'Unknown');
+    $('#bdet').textContent = known ? 'Detected automatically; change it if wrong' : 'Couldn’t detect it; please pick one';
+    langOptions($('#btarget'), m.target, `Default (${langName(localStorage.target || "en")})`);
+  }
+  if (!dlg.open) dlg.showModal();
+}
+document.querySelectorAll('.gear').forEach(b => b.onclick = openSettings);
+$('#sclose').onclick = () => dlg.close();
+dlg.onclick = e => { if (e.target === dlg) dlg.close(); }; // click outside the panel
+$('#theme').onclick = e => {
+  const b = e.target.closest('[data-theme]'); if (!b) return;
+  document.documentElement.dataset.theme = localStorage.theme = b.dataset.theme;
+  dlg.querySelectorAll('[data-theme]').forEach(x => x.setAttribute('aria-pressed', x === b));
+};
+$('#shield').onchange = e => { localStorage.shield = e.target.checked ? '1' : '0'; document.documentElement.classList.toggle('shield', e.target.checked); };
+$('#target').onchange = e => { localStorage.target = e.target.value; openSettings(); hide(); };
+$('#blang').onchange = e => { setMeta(bookId, { lang: e.target.value || 'auto' }); document.documentElement.lang = e.target.value; show(page); openSettings(); };
+$('#btarget').onchange = e => { setMeta(bookId, { target: e.target.value || undefined }); hide(); };
+dlg.onclose = () => { if (!bookId) renderLib(); };
 
 $('#home').onclick = () => location.hash = '';
 $('#prev').onclick = () => show(page - 1);
