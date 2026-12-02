@@ -27,6 +27,10 @@
           display:grid; place-items:center; font-size:1.1rem; }
   .icon:hover:not(:disabled) { background:var(--hover); color:var(--fg); }
   .icon:disabled { opacity:.3; cursor:default; }
+  .icon svg { width:18px; height:18px; }
+  .views .icon svg { width:16px; height:16px; }
+  .drop [data-icon] svg { width:26px; height:26px; color:var(--accent); display:block; margin:0 auto .5rem; }
+  #books .icon svg { width:17px; height:17px; }
   .where { flex:1; min-width:0; text-align:center; line-height:1.2; }
   .where .title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .where select { appearance:none; -webkit-appearance:none; border:0; background:none; color:var(--muted); font-size:13px;
@@ -79,14 +83,15 @@
   .views { display:flex; border:1px solid var(--line); border-radius:999px; padding:2px; margin-right:.25rem; }
   .views .icon { width:2rem; height:1.85rem; font-size:.95rem; }
   .views .icon[aria-pressed="true"] { background:var(--hover); color:var(--accent); }
-  #text.down .page { margin-bottom:1.5rem; scroll-margin-top:4.25rem; }
-  #text.across { max-width:none; display:flex; gap:1.25rem; overflow-x:auto; scroll-snap-type:x mandatory;
+  #text.v-down .page { margin-bottom:1.5rem; scroll-margin-top:4.25rem; }
+  #text.v-across { max-width:none; display:flex; gap:1.25rem; overflow-x:auto; scroll-snap-type:x mandatory;
                  padding:1.25rem max(1rem, calc(50vw - 20rem)); height:calc(100dvh - 3.25rem); }
-  #text.across .page { flex:0 0 min(40rem, calc(100vw - 2rem)); min-height:0; overflow-y:auto; scroll-snap-align:center; padding-bottom:30vh; }
-  @media (max-width:640px) { #text.across { gap:.5rem; padding:0 1rem; } #text.across .page { border-width:0 1px; } }
+  #text.v-across .page { flex:0 0 min(40rem, calc(100vw - 2rem)); min-height:0; overflow-y:auto; scroll-snap-align:center; padding-bottom:30vh; }
+  @media (max-width:640px) { #text.v-across { gap:.5rem; padding:0 1rem; } #text.v-across .page { border-width:0 1px; } }
   nav.foot { display:flex; justify-content:space-between; gap:1rem; margin:1.5rem 0; }
-  nav.foot button { border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.55rem 1.1rem; cursor:pointer; font:14px var(--sans); }
+  nav.foot button { display:inline-flex; align-items:center; gap:.35rem; border:1px solid var(--line); background:var(--card); border-radius:999px; padding:.55rem 1.1rem; cursor:pointer; font:14px var(--sans); }
   nav.foot button:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  nav.foot button svg { width:16px; height:16px; }
   nav.foot button:disabled { visibility:hidden; }
   @media (max-width:640px) { nav.foot { margin:1.5rem 1rem; } }
 
@@ -111,27 +116,27 @@
 </head>
 <body>
 <header id="top" hidden>
-  <button class="icon" id="home" title="Library" aria-label="Library">←</button>
+  <button class="icon" id="home" title="Library" aria-label="Library" data-icon="back"></button>
   <div class="where"><div class="title" id="btitle"></div><select id="pg" aria-label="Page"></select></div>
   <div class="views" role="group" aria-label="View">
-    <button class="icon" data-view="page" title="One page at a time">▯</button>
-    <button class="icon" data-view="across" title="Pages side by side — swipe sideways">⇆</button>
-    <button class="icon" data-view="down" title="Pages one after another — scroll down">⇅</button>
+    <button class="icon" data-view="page" data-icon="page" title="One page at a time" aria-label="One page at a time"></button>
+    <button class="icon" data-view="across" data-icon="across" title="Pages side by side — swipe sideways" aria-label="Pages side by side"></button>
+    <button class="icon" data-view="down" data-icon="down" title="Pages one after another — scroll down" aria-label="Pages one after another"></button>
   </div>
-  <button class="icon" id="prev" title="Previous page (←)" aria-label="Previous page">‹</button>
-  <button class="icon" id="next" title="Next page (→)" aria-label="Next page">›</button>
+  <button class="icon" id="prev" title="Previous page (←)" aria-label="Previous page" data-icon="prev"></button>
+  <button class="icon" id="next" title="Next page (→)" aria-label="Next page" data-icon="next"></button>
   <div id="bar"></div>
 </header>
 <main id="lib">
   <h1>Lecteur</h1>
   <p class="sub">Read French books and tap any word for its meaning and the sentence in English. Books stay on this device.</p>
-  <label class="drop" id="drop"><strong>Add a book</strong>PDF or .txt — tap to choose, or drop it here
+  <label class="drop" id="drop"><span data-icon="upload"></span><strong>Add a book</strong>PDF or .txt — tap to choose, or drop it here
     <input type="file" id="file" accept=".pdf,.txt,application/pdf,text/plain"></label>
   <ul id="books"></ul>
 </main>
 <main id="text" hidden></main>
 <div id="pop" role="dialog" aria-live="polite" hidden>
-  <button class="icon x" aria-label="Close">✕</button>
+  <button class="icon x" aria-label="Close" data-icon="close"></button>
   <div class="head"><span class="fr"></span><span class="en"></span></div>
   <div class="dict"></div>
   <div class="sent"></div>
@@ -139,6 +144,20 @@
 <div id="status" role="status"></div>
 <script type="module">
 const $ = s => document.querySelector(s);
+// Icons from Lucide (https://lucide.dev, ISC licence), the set shadcn/ui uses
+const ICON = {
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  prev: '<path d="m15 18-6-6 6-6"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  page: '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+  across: '<path d="M2 7v10"/><path d="M6 5v14"/><rect width="12" height="18" x="10" y="3" rx="2"/>',
+  down: '<path d="M7 2h10"/><path d="M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/>',
+  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  trash: '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+};
+const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+document.querySelectorAll('[data-icon]').forEach(e => e.innerHTML = svg(e.dataset.icon));
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const pop = $('#pop'), say = t => $('#status').textContent = t;
 
@@ -149,7 +168,7 @@ const pos = id => JSON.parse(localStorage['pos:' + id] || '{}');
 function renderLib() {
   $('#books').replaceChildren(...books().reverse().map(b => {
     const pct = Math.round((pos(b.id).progress || 0) * 100);
-    const del = el('button', { className: 'icon', textContent: '✕', title: 'Delete', ariaLabel: 'Delete ' + b.title, onclick() {
+    const del = el('button', { className: 'icon', innerHTML: svg('trash'), title: 'Delete', ariaLabel: 'Delete ' + b.title, onclick() {
       if (!confirm(`Delete “${b.title}” from this device?`)) return;
       ['book:', 'pos:'].forEach(k => localStorage.removeItem(k + b.id));
       localStorage.books = JSON.stringify(books().filter(x => x.id !== b.id)); renderLib();
@@ -318,12 +337,12 @@ function show(i, scroll = 0) {
   const n = book.pages.length, text = $('#text');
   i = Math.max(0, Math.min(n - 1, i));
   hide();
-  text.className = view;
+  text.className = "v-" + view;
   if (view === 'page') {
     rendered = '';
     text.replaceChildren(renderPage(i), el('nav', { className: 'foot' },
-      el('button', { textContent: '‹ Previous page', disabled: i === 0, onclick: () => show(page - 1) }),
-      el('button', { textContent: 'Next page ›', disabled: i === n - 1, onclick: () => show(page + 1) })));
+      el('button', { innerHTML: svg('prev') + 'Previous page', disabled: i === 0, onclick: () => show(page - 1) }),
+      el('button', { innerHTML: 'Next page' + svg('next'), disabled: i === n - 1, onclick: () => show(page + 1) })));
     scrollTo(0, scroll);
   } else {
     if (rendered !== bookId) { text.replaceChildren(...book.pages.map((_, j) => renderPage(j))); rendered = bookId; }
@@ -421,7 +440,7 @@ addEventListener('keydown', e => {
   if (!book || e.target.closest('select, input')) return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(page + (e.key === 'ArrowRight' ? 1 : -1)); }
 });
-$('.views').onclick = e => e.target.dataset.view && setView(e.target.dataset.view);
+$('.views').onclick = e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
 setView(view);
 // capture: the "across" view scrolls inside #text, and those scroll events don't bubble
 let t; addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { track(); save(); }, 150); }, { passive: true, capture: true });
