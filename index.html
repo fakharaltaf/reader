@@ -479,7 +479,7 @@ function save() {
   localStorage['pos:' + bookId] = JSON.stringify({ page, scroll: scrollY, progress });
   $('#bar').style.width = progress * 100 + '%';
 }
-function hide() { pop.hidden = true; document.querySelectorAll('.on').forEach(e => e.classList.remove('on')); }
+function hide() { pop.hidden = true; picked = ''; document.querySelectorAll('.on').forEach(e => e.classList.remove('on')); }
 
 // The sentence a word is in, including its part on the next or previous page when a sentence crosses a page break.
 function sentenceOf(s) {
@@ -498,11 +498,18 @@ function sentenceOf(s) {
 
 // French elision: look up "homme" for "l’homme"
 const bare = w => (source() === 'fr' ? w.replace(/^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)[’']/i, '') : w).replace(/^-+|-+$/g, '');
-let looking = 0;
-async function lookup(w) {
+let looking = 0, anchor = null, picked = '';
+// Look up one word, or the words from `first` to `last` (in either order).
+async function lookup(first, last = first) {
   hide();
-  const s = w.closest('.s'), run = ++looking; w.classList.add('on'); s.classList.add('on');
-  const word = bare(w.textContent), sentence = sentenceOf(s);
+  if (first.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_PRECEDING) [first, last] = [last, first];
+  const all = [...$('#text').querySelectorAll('.w')], words = all.slice(all.indexOf(first), all.indexOf(last) + 1);
+  const sents = [...new Set(words.map(w => w.closest('.s')))], run = ++looking;
+  words.forEach(w => w.classList.add('on')); sents.forEach(s => s.classList.add('on'));
+  const r = document.createRange(); r.setStartBefore(first); r.setEndAfter(last);
+  picked = r.toString().replace(/\s+/g, ' ').trim();
+  const word = words.length === 1 ? bare(picked) : picked;
+  const sentence = sents.length === 1 ? sentenceOf(sents[0]) : sents.map(s => s.textContent.trim()).join(' ');
   pop.querySelector('.fr').textContent = word;
   pop.querySelector('.en').textContent = '…';
   pop.querySelector('.dict').replaceChildren();
@@ -584,18 +591,32 @@ $('#prev').onclick = () => show(page - 1);
 $('#next').onclick = () => show(page + 1);
 $('#pg').onchange = e => show(+e.target.value);
 $('#text').onclick = e => {
-  if (!getSelection().isCollapsed) return; // dragging to select text: leave the selection alone
-  e.target.classList.contains('w') ? lookup(e.target) : !e.target.closest('a, button') && hide();
+  const w = e.target.closest('.w');
+  if (w && e.shiftKey && anchor?.isConnected) { getSelection().removeAllRanges(); return lookup(anchor, w); } // shift+click: from the last tapped word to this one
+  if (!getSelection().isCollapsed) return; // a drag selection is handled below
+  if (w) lookup(anchor = w); else if (!e.target.closest('a, button')) hide();
 };
+$('#text').onmousedown = e => { if (e.shiftKey && e.target.closest('.w')) e.preventDefault(); }; // stop the browser's own shift-select
+// Dragging (or long-pressing on a phone) across words translates the selected phrase.
+let selT;
+document.addEventListener('selectionchange', () => {
+  clearTimeout(selT);
+  selT = setTimeout(() => {
+    const sel = getSelection();
+    if (sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0), ws = [...$('#text').querySelectorAll('.w')].filter(w => range.intersectsNode(w));
+    if (ws.length) lookup(anchor = ws[0], ws.at(-1));
+  }, 350);
+});
 pop.querySelector('.x').onclick = hide;
 addEventListener('keydown', e => {
   if (e.key === 'Escape') hide();
-  // Cmd/Ctrl+C with no text selected copies the tapped word
-  const w = $('.w.on');
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c' && w && getSelection().isCollapsed) {
+  // Cmd/Ctrl+C with no text selected copies the tapped word or phrase
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'c' && picked && getSelection().isCollapsed) {
     e.preventDefault();
-    navigator.clipboard.writeText(w.textContent).then(() => { say(`Copied “${w.textContent}”`); setTimeout(() => say(''), 1200); },
-      () => say('Couldn’t copy: the browser blocked it'));
+    const text = picked;
+    navigator.clipboard.writeText(text).then(() => say(`Copied “${text.length > 40 ? text.slice(0, 40) + '…' : text}”`), () => say('Couldn’t copy: the browser blocked it'));
+    setTimeout(() => say(''), 1500);
   }
   if (!book || e.target.closest('select, input')) return;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(page + (e.key === 'ArrowRight' ? 1 : -1)); }
