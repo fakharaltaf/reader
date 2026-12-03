@@ -33,7 +33,7 @@ applyShield();</script>
   [hidden] { display:none !important; }
 
   /* header */
-  header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:.25rem; height:3.25rem; padding:0 .75rem;
+  header { position:sticky; top:0; z-index:2; display:grid; grid-template-columns:1fr minmax(0,max-content) 1fr; align-items:center; gap:.25rem; height:3.25rem; padding:0 .75rem;
            background:color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
            border-bottom:1px solid var(--line); font:15px var(--sans); }
   .icon { border:0; background:none; width:2.25rem; height:2.25rem; border-radius:999px; cursor:pointer; color:var(--muted);
@@ -44,7 +44,11 @@ applyShield();</script>
   .views .icon svg { width:16px; height:16px; }
   .drop [data-icon] svg { width:26px; height:26px; color:var(--accent); display:block; margin:0 auto .5rem; }
   #books .icon svg { width:17px; height:17px; }
-  .where { flex:1; min-width:0; text-align:center; line-height:1.2; }
+  header > .icon { justify-self:start; }
+  /* phones: no room for equal side columns, so the title takes whatever is left */
+  @media (max-width:640px) { header { grid-template-columns:auto minmax(0,1fr) auto; } }
+  .tools { display:flex; align-items:center; gap:.25rem; justify-self:end; }
+  .where { min-width:0; text-align:center; line-height:1.2; }
   .where .title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .where select { appearance:none; -webkit-appearance:none; border:0; background:none; color:var(--muted); font-size:13px;
                   cursor:pointer; max-width:100%; text-align:center; padding:0 .9rem 0 0;
@@ -153,6 +157,7 @@ applyShield();</script>
 <header id="top" hidden>
   <button class="icon" id="home" title="Library" aria-label="Library" data-icon="back"></button>
   <div class="where"><div class="title" id="btitle"></div><select id="pg" aria-label="Page"></select></div>
+  <div class="tools">
   <div class="views" role="group" aria-label="View">
     <button class="icon" data-view="page" data-icon="page" title="One page at a time" aria-label="One page at a time"></button>
     <button class="icon" data-view="across" data-icon="across" title="Pages side by side — swipe sideways" aria-label="Pages side by side"></button>
@@ -161,6 +166,7 @@ applyShield();</script>
   <button class="icon" id="prev" title="Previous page (←)" aria-label="Previous page" data-icon="prev"></button>
   <button class="icon" id="next" title="Next page (→)" aria-label="Next page" data-icon="next"></button>
   <button class="icon gear" title="Settings" aria-label="Settings" data-icon="settings"></button>
+  </div>
   <div id="bar"></div>
 </header>
 <main id="lib">
